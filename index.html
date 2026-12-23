@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gereksiz Bilgi Makinesi</title>
+<style>
+:root{--zemin:#2f46c8;--kart:#fff;--yazi:#161a33;--dugme:#ffd23f}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:20px;background:var(--zemin);color:#fff;font:18px/1.5 "Trebuchet MS",Verdana,sans-serif;text-align:center}
+h1{font-size:clamp(28px,7vw,46px);line-height:1.1}
+.kart{width:min(440px,100%);background:var(--kart);color:var(--yazi);padding:14px 14px 20px;border-radius:6px;transform:rotate(-1.5deg);box-shadow:8px 10px 0 #0003}
+.foto{height:280px;background:#e4e7f5;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:16px;padding:8px}
+.foto img{width:100%;height:100%;object-fit:contain}
+#bilgi{margin-top:14px;min-height:81px}
+button{font:bold 22px "Trebuchet MS",Verdana,sans-serif;background:var(--dugme);color:var(--yazi);border:0;border-radius:50px;padding:18px 34px;cursor:pointer;box-shadow:0 7px 0 #b8901a}
+button:active{transform:translateY(5px);box-shadow:0 2px 0 #b8901a}
+button:focus-visible{outline:4px solid #fff;outline-offset:4px}
+button:disabled{opacity:.7;cursor:wait}
+</style>
+</head>
+<body>
+<h1>Gereksiz Bilgi Makinesi</h1>
+<div class="kart">
+  <div class="foto" id="foto">Fotoğraf burada belirecek</div>
+  <p id="tur" style="margin-top:12px;font-weight:bold;color:#2f46c8"></p>
+  <p id="bilgi" aria-live="polite">Düğmeye bas ve hiç işine yaramayacak bir şey öğren.</p>
+</div>
+<button id="dugme">Saçmala!</button>
+<p id="sayac">Öğrenilen gereksiz bilgi: 0</p>
+<script>
+const $ = id => document.getElementById(id);
+let gorulen = [], sayi = 0;
+try { gorulen = JSON.parse(localStorage.getItem("gorulen")) || []; } catch {}
+
+$("dugme").onclick = async () => {
+  $("dugme").disabled = true;
+  $("foto").textContent = "İnternette bilgi aranıyor…";
+  $("tur").textContent = $("bilgi").textContent = "";
+  try {
+    // fotoğraflı ve daha önce görülmemiş bir sayfa bulana kadar dene
+    for (let i = 0; i < 15; i++) {
+      const yanit = await fetch("https://tr.wikipedia.org/api/rest_v1/page/random/summary", {cache: "no-store", signal: AbortSignal.timeout(8000)});
+      const veri = await yanit.json();
+      if (veri.type !== "standard" || !veri.thumbnail || !veri.extract || gorulen.includes(veri.title)) continue;
+      const img = new Image();
+      img.src = veri.thumbnail.source;
+      img.alt = veri.title;
+      await img.decode();
+      $("foto").replaceChildren(img);
+      $("tur").textContent = veri.title;
+      $("bilgi").textContent = veri.extract.length > 220 ? veri.extract.slice(0, 220) + "…" : veri.extract;
+      $("sayac").textContent = "Öğrenilen gereksiz bilgi: " + (++sayi);
+      gorulen.push(veri.title);
+      try { localStorage.setItem("gorulen", JSON.stringify(gorulen)); } catch {}
+      $("dugme").disabled = false;
+      return;
+    }
+  } catch {}
+  $("foto").textContent = "Bilgi gelmedi. İnternet bağlantını kontrol edip tekrar bas.";
+  $("dugme").disabled = false;
+};
+</script>
+</body>
+</html>
